@@ -1,0 +1,81 @@
+/* 角色评价 · 作用域仅限本扩展；颜色继承酒馆主题。 */
+.crv-settings, .crv-popup, .crv-bar, .crv-card {
+    --crv-ink: var(--SmartThemeBodyColor, currentColor);
+    --crv-surface: var(--SmartThemeBlurTintColor, Canvas);
+    --crv-border: var(--SmartThemeBorderColor, currentColor);
+    --crv-highlight: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, currentColor));
+    --crv-soft: color-mix(in srgb, var(--crv-ink) 7%, transparent);
+    box-sizing: border-box;
+}
+.crv-settings *, .crv-popup *, .crv-bar *, .crv-card * { box-sizing: border-box; }
+.crv-settings [hidden], .crv-popup [hidden], .crv-bar[hidden], .crv-card[hidden] { display: none !important; }
+.crv-settings { margin-block: .35rem; }
+.crv-settings .inline-drawer-content { padding: .45rem .2rem .65rem; }
+.crv-settings .crv-grid, .crv-popup .crv-grid { display: grid; gap: .65rem; min-width: 0; }
+.crv-settings .crv-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
+.crv-settings .crv-section, .crv-popup .crv-section { border: 1px solid var(--crv-border); border-radius: .8rem; padding: .65rem; min-width: 0; }
+.crv-settings .crv-row, .crv-popup .crv-row, .crv-bar, .crv-card .crv-row { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.crv-settings .crv-wrap, .crv-popup .crv-wrap, .crv-bar { flex-wrap: wrap; }
+.crv-settings .crv-grow, .crv-popup .crv-grow, .crv-card .crv-grow { flex: 1 1 auto; min-width: 0; }
+.crv-settings .crv-help, .crv-popup .crv-help, .crv-bar .crv-help { margin: 0; opacity: .82; font-size: .86em; line-height: 1.5; overflow-wrap: anywhere; }
+.crv-settings label:not(.checkbox_label), .crv-popup label:not(.crv-role) { display: block; min-width: 0; }
+.crv-settings .text_pole, .crv-popup .text_pole { width: 100%; min-width: 0; margin: .2rem 0 0; font: inherit; }
+.crv-settings textarea, .crv-popup textarea { resize: none; line-height: 1.55; }
+.crv-prompt-area { min-height: 7.5rem; }
+.crv-settings button.menu_button, .crv-popup button.menu_button, .crv-card button.menu_button, .crv-bar button.menu_button {
+    display: inline-flex; width: auto; gap: .35rem; align-items: center; justify-content: center; margin: 0;
+    white-space: nowrap; min-height: 2.1rem; font: inherit;
+}
+.crv-settings button:disabled, .crv-popup button:disabled, .crv-bar button:disabled { opacity: .52; cursor: not-allowed; }
+.crv-settings .crv-icon, .crv-popup .crv-icon { min-width: 2.1rem; }
+.crv-bar { justify-content: flex-start; padding: .18rem .45rem; color: var(--crv-ink); }
+.crv-bar .crv-help { flex: 1 1 7rem; white-space: normal; }
+.crv-popup.popup {
+    width: min(36rem, calc(100vw - 1.15rem)); max-width: calc(100vw - 1.15rem);
+    max-height: calc(100vh - 1.15rem); max-height: calc(100dvh - 1.15rem);
+    min-height: 0; border-radius: 1.15rem; padding: clamp(.72rem, 3vw, 1.2rem);
+    color: var(--crv-ink); background-color: var(--crv-surface);
+    overflow: auto; text-align: start;
+}
+.crv-popup.popup:not([open]) { display: none; }
+.crv-popup h2 { margin: 0 0 .2rem; line-height: 1.25; font-size: 1.3em; text-align: start; }
+.crv-popup .crv-actions { display: flex; gap: .45rem; flex-wrap: wrap; justify-content: flex-end; }
+.crv-popup .crv-role-list { display: grid; gap: .4rem; max-height: min(47vh, 23rem); overflow: auto; padding: .16rem; }
+.crv-role, .crv-virtual-row {
+    display: flex; align-items: center; gap: .55rem; min-width: 0;
+    padding: .38rem .52rem; border: 1px solid var(--crv-border); border-radius: .72rem; background: var(--crv-soft);
+}
+.crv-role { cursor: pointer; }
+.crv-role:focus-within { outline: 1px solid currentColor; }
+.crv-role .crv-name, .crv-virtual-row .crv-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.crv-role .crv-type { flex: 0 0 auto; border: 1px solid var(--crv-border); border-radius: 99px; font-size: .75em; padding: .13rem .42rem; opacity: .86; }
+.crv-avatar { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; border-radius: 50%; border: 1px solid var(--crv-border); overflow: hidden; background: var(--crv-soft); }
+.crv-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.crv-popup.crv-fullscreen.popup {
+    width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; max-height: 100dvh;
+    inset: 0; margin: 0; border-radius: 0; overflow: hidden;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+.crv-popup.crv-fullscreen .crv-grid { flex: 1 1 auto; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.crv-popup.crv-fullscreen textarea { margin: 0; height: 100%; }
+.crv-spinner { width: 1.3rem; height: 1.3rem; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; flex: 0 0 auto; animation: crv-spin .85s linear infinite; }
+@keyframes crv-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .crv-spinner { animation: none; } }
+#chat .mes .mes_text .crv-mark {
+    --crv-mark-accent: var(--SmartThemeQuoteColor, currentColor);
+    cursor: pointer; color: inherit; border-radius: .32em;
+    background: color-mix(in srgb, var(--crv-mark-accent) 13%, transparent);
+    text-decoration-line: underline; text-decoration-style: wavy;
+    text-decoration-color: var(--crv-mark-accent); text-underline-offset: .19em;
+    text-decoration-skip-ink: none; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+#chat .mes .mes_text .crv-mark[aria-expanded="true"], #chat .mes .mes_text .crv-mark:hover { background: color-mix(in srgb, var(--crv-mark-accent) 27%, transparent); }
+#chat .mes .mes_text .crv-mark:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+#chat .mes .crv-card {
+    margin: .7rem 0 .35rem; padding: clamp(.65rem, 3vw, 1rem); border: 1px solid var(--crv-border);
+    border-radius: 1.15rem; background: var(--crv-surface); color: var(--crv-ink); text-align: start;
+    overflow-wrap: anywhere; box-shadow: 0 6px 20px color-mix(in srgb, var(--crv-ink) 10%, transparent);
+}
+.crv-card blockquote { margin: 0; padding: 0 .55rem; border-inline-start: 2px solid var(--crv-highlight); color: inherit; opacity: .8; font-style: italic; white-space: pre-wrap; }
+.crv-card .crv-person { display: flex; gap: .65rem; align-items: flex-start; margin-top: .8rem; }
+.crv-card .crv-person p { margin: .15rem 0 0; white-space: pre-wrap; }
