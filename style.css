@@ -1,5 +1,5 @@
 /* 角色评价 · 作用域仅限本扩展；颜色继承酒馆主题。 */
-.crv-settings, .crv-popup, .crv-bar, .crv-card {
+.crv-settings, .crv-popup, .crv-card {
     --crv-ink: var(--SmartThemeBodyColor, currentColor);
     --crv-surface: var(--SmartThemeBlurTintColor, Canvas);
     --crv-border: var(--SmartThemeBorderColor, currentColor);
@@ -7,29 +7,42 @@
     --crv-soft: color-mix(in srgb, var(--crv-ink) 7%, transparent);
     box-sizing: border-box;
 }
-.crv-settings *, .crv-popup *, .crv-bar *, .crv-card * { box-sizing: border-box; }
-.crv-settings [hidden], .crv-popup [hidden], .crv-bar[hidden], .crv-card[hidden] { display: none !important; }
+.crv-settings *, .crv-popup *, .crv-card * { box-sizing: border-box; }
+.crv-settings [hidden], .crv-popup [hidden], #extensionsMenu > .crv-wand[hidden] { display: none !important; }
 .crv-settings { margin-block: .35rem; }
 .crv-settings .inline-drawer-content { padding: .45rem .2rem .65rem; }
 .crv-settings .crv-grid, .crv-popup .crv-grid { display: grid; gap: .65rem; min-width: 0; }
 .crv-settings .crv-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
 .crv-settings .crv-section, .crv-popup .crv-section { border: 1px solid var(--crv-border); border-radius: .8rem; padding: .65rem; min-width: 0; }
-.crv-settings .crv-row, .crv-popup .crv-row, .crv-bar, .crv-card .crv-row { display: flex; align-items: center; gap: .45rem; min-width: 0; }
-.crv-settings .crv-wrap, .crv-popup .crv-wrap, .crv-bar { flex-wrap: wrap; }
+.crv-settings .crv-row, .crv-popup .crv-row, .crv-card .crv-row { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.crv-settings .crv-wrap, .crv-popup .crv-wrap { flex-wrap: wrap; }
 .crv-settings .crv-grow, .crv-popup .crv-grow, .crv-card .crv-grow { flex: 1 1 auto; min-width: 0; }
-.crv-settings .crv-help, .crv-popup .crv-help, .crv-bar .crv-help { margin: 0; opacity: .82; font-size: .86em; line-height: 1.5; overflow-wrap: anywhere; }
+.crv-settings .crv-help, .crv-popup .crv-help { margin: 0; opacity: .82; font-size: .86em; line-height: 1.5; overflow-wrap: anywhere; }
 .crv-settings label:not(.checkbox_label), .crv-popup label:not(.crv-role) { display: block; min-width: 0; }
 .crv-settings .text_pole, .crv-popup .text_pole { width: 100%; min-width: 0; margin: .2rem 0 0; font: inherit; }
 .crv-settings textarea, .crv-popup textarea { resize: none; line-height: 1.55; }
 .crv-prompt-area { min-height: 7.5rem; }
-.crv-settings button.menu_button, .crv-popup button.menu_button, .crv-card button.menu_button, .crv-bar button.menu_button {
+.crv-settings button.menu_button, .crv-popup button.menu_button, .crv-card button.menu_button {
     display: inline-flex; width: auto; gap: .35rem; align-items: center; justify-content: center; margin: 0;
     white-space: nowrap; min-height: 2.1rem; font: inherit;
 }
-.crv-settings button:disabled, .crv-popup button:disabled, .crv-bar button:disabled { opacity: .52; cursor: not-allowed; }
+.crv-settings button:disabled, .crv-popup button:disabled { opacity: .52; cursor: not-allowed; }
 .crv-settings .crv-icon, .crv-popup .crv-icon { min-width: 2.1rem; }
-.crv-bar { justify-content: flex-start; padding: .18rem .45rem; color: var(--crv-ink); }
-.crv-bar .crv-help { flex: 1 1 7rem; white-space: normal; }
+#extensionsMenu > .crv-wand { align-items: center; }
+#extensionsMenu > .crv-wand:focus-visible { opacity: 1; outline: 1px solid currentColor; outline-offset: -2px; }
+.crv-popup .crv-header { display: grid; gap: .22rem; }
+.crv-popup .crv-headline { display: flex; align-items: center; justify-content: space-between; gap: .45rem; min-width: 0; }
+.crv-popup .crv-head-controls { display: flex; align-items: center; gap: .4rem; flex: 0 0 auto; margin-inline-start: auto; }
+.crv-popup button.menu_button.crv-close, #chat .mes .crv-card button.menu_button.crv-close {
+    inline-size: 2.35rem; block-size: 2.35rem; min-inline-size: 2.35rem; min-block-size: 2.35rem;
+    margin: 0; padding: 0; flex: 0 0 2.35rem; border-radius: 50%; font-size: 1.42rem; line-height: 1;
+    border: 1px solid var(--crv-border); background: var(--crv-soft); color: var(--crv-ink);
+}
+.crv-popup button.crv-close:hover:not(:disabled), #chat .mes .crv-card button.crv-close:hover {
+    background: color-mix(in srgb, var(--crv-ink) 15%, transparent);
+}
+.crv-popup button.crv-close:focus-visible, #chat .mes .crv-card button.crv-close:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+.crv-popup .crv-status:empty { display: none; }
 .crv-popup.popup {
     width: min(36rem, calc(100vw - 1.15rem)); max-width: calc(100vw - 1.15rem);
     max-height: calc(100vh - 1.15rem); max-height: calc(100dvh - 1.15rem);
@@ -72,10 +85,12 @@
 #chat .mes .mes_text .crv-mark[aria-expanded="true"], #chat .mes .mes_text .crv-mark:hover { background: color-mix(in srgb, var(--crv-mark-accent) 27%, transparent); }
 #chat .mes .mes_text .crv-mark:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
 #chat .mes .crv-card {
-    margin: .7rem 0 .35rem; padding: clamp(.65rem, 3vw, 1rem); border: 1px solid var(--crv-border);
+    display: block; width: 100%; min-width: 0; font-style: normal; font-weight: normal; white-space: normal;
+    margin: .55rem 0; padding: clamp(.65rem, 3vw, 1rem); border: 1px solid var(--crv-border);
     border-radius: 1.15rem; background: var(--crv-surface); color: var(--crv-ink); text-align: start;
     overflow-wrap: anywhere; box-shadow: 0 6px 20px color-mix(in srgb, var(--crv-ink) 10%, transparent);
 }
-.crv-card blockquote { margin: 0; padding: 0 .55rem; border-inline-start: 2px solid var(--crv-highlight); color: inherit; opacity: .8; font-style: italic; white-space: pre-wrap; }
+.crv-card .crv-row { align-items: flex-start; }
+.crv-card .crv-quote { display: block; margin: 0; padding: 0 .55rem; border-inline-start: 2px solid var(--crv-highlight); color: inherit; opacity: .8; font-style: italic; white-space: pre-wrap; }
 .crv-card .crv-person { display: flex; gap: .65rem; align-items: flex-start; margin-top: .8rem; }
-.crv-card .crv-person p { margin: .15rem 0 0; white-space: pre-wrap; }
+.crv-card .crv-comment { display: block; margin: .15rem 0 0; white-space: pre-wrap; }

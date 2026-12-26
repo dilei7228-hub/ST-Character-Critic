@@ -1,7 +1,8 @@
-/* 角色评价 1.1.2 · cc01162_10632早睡达人 · SillyTavern 前端扩展 */
+/* 角色评价 1.1.3 · cc01162_10632早睡达人 · SillyTavern 前端扩展 */
 (() => {
     'use strict';
 
+    // 保持 1.1.2 的存储键，以继续读取原有设置、绑定和评语。
     const KEY = 'character_review_v112';
     const STORE = 'st.character-review.virtual.v1';
     const SESSION_KEY = 'st.character-review.api-key.v1';
@@ -13,7 +14,10 @@
     const DEFAULT = { enabled: false, mode: 'inline', prompt: DEFAULT_PROMPT, count: 3, quoteChars: 120, sentences: 3, source: 'auto', endpoint: '', model: '' };
     const MODES = { inline: '自动一 · 同一次响应', auto: '自动二 · 回复后单独请求', manual: '手动 · 点击刷新评价' };
     const GEN = new Set(['normal', 'swipe', 'regenerate', 'continue', 'append', 'appendFinal']);
-    let settingsPanel, bar, chatObserver, watchedChat, frame = 0;
+    let settingsPanel, wandEntry, chatObserver, watchedChat, frame = 0;
+    let openCard = null;
+    const autoClaims = new WeakSet();
+    let skipGroupAuto = false;
     let active = null, rawRequest = false, task = null, bindingDialog = null, pumpTimer = 0;
     let statusLine = '', sessionKey = '', virtuals = [];
     const queue = [];
@@ -42,6 +46,12 @@
         const button = btn('', fn, icon, 'crv-icon');
         button.title = text;
         button.setAttribute('aria-label', text);
+        return button;
+    }
+    function roundClose(close) {
+        const button = btn('×', close, '', 'crv-close');
+        button.setAttribute('aria-label', '关闭');
+        button.title = '关闭';
         return button;
     }
     function help(text) { return el('p', 'crv-help', text); }
@@ -158,20 +168,26 @@
     function openDialog(title, size = '') {
         const dlg = el('dialog', `popup crv-popup ${size}`.trim());
         const body = el('div', 'crv-grid');
-        const header = el('header');
+        const header = el('header', 'crv-header');
+        const head = el('div', 'crv-headline');
         const heading = el('h2', '', title);
+        const controls = el('div', 'crv-head-controls');
         const headingId = `${KEY}-heading-${++openDialog.serial}`;
         heading.id = headingId;
         dlg.setAttribute('aria-labelledby', headingId);
-        header.append(heading);
-        body.append(header);
-        dlg.append(body);
         let locked = false;
         const close = () => { if (!locked && dlg.open) dlg.close(); };
+        const closeButton = roundClose(close);
+        controls.append(closeButton);
+        head.append(heading, controls);
+        header.append(head);
+        body.append(header);
+        dlg.append(body);
         dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
         dlg.addEventListener('close', () => dlg.remove(), { once: true });
         document.body.append(dlg);
-        return { dlg, body, header, show: () => dlg.showModal(), close, lock: state => { locked = state; } };
+        return { dlg, body, header, heading, controls, closeButton, show: () => dlg.showModal(), close,
+            lock(state) { locked = state; closeButton.disabled = state; } };
     }
     openDialog.serial = 0;
     function actions(...buttons) {
@@ -215,7 +231,7 @@
     }
     function setStatus(text) {
         statusLine = text;
-        if (bar) $q('.crv-status', bar).textContent = text;
+        if (bindingDialog?.status) bindingDialog.status.textContent = text;
     }
     function notify(error, title = '角色评价') {
         const text = errorText(error);
@@ -269,7 +285,7 @@
         const enabled = el('input'); enabled.type = 'checkbox'; enabled.dataset.field = 'enabled';
         enabled.addEventListener('change', () => update({ enabled: enabled.checked }));
         const toggle = el('label', 'checkbox_label crv-grow'); toggle.append(enabled, el('b', '', '开启角色评价'));
-        switches.append(toggle, el('small', '', 'v1.1.2'));
+        switches.append(toggle, el('small', '', 'v1.1.3'));
 
         const promptBox = el('div', 'crv-section crv-grid');
         const prompt = el('textarea', 'text_pole crv-prompt-area');
@@ -334,15 +350,36 @@
         settingsPanel = section;
         drawVirtuals();
     }
-    function makeBar() {
-        const form = $q('#send_form');
-        if (!form || bar) return;
-        bar = el('div', 'crv-bar');
-        const open = btn('角色评价设置', openBinding, 'fa-comment-dots');
-        const refresh = btn('刷新评价', refreshLatest, 'fa-rotate'); refresh.classList.add('crv-refresh');
-        const status = help(''); status.classList.add('crv-status'); status.setAttribute('role', 'status');
-        bar.append(open, refresh, status);
-        form.before(bar);
+    function mountWand() {
+        const menu = $q('#extensionsMenu');
+        if (!menu || wandEntry?.parentElement === menu) return;
+        if (!wandEntry) {
+            wandEntry = el('div', 'crv-wand interactable');
+            wandEntry.id = 'crv-wand-entry';
+            wandEntry.setAttribute('role', 'button');
+            wandEntry.setAttribute('aria-haspopup', 'dialog');
+            wandEntry.tabIndex = 0;
+            const icon = el('i', 'fa-solid fa-comment-dots'); icon.setAttribute('aria-hidden', 'true');
+            wandEntry.append(icon, el('span', '', '角色评价设置'));
+            wandEntry.addEventListener('click', () => openBinding({ fromWand: true }));
+            wandEntry.addEventListener('keydown', e => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault(); wandEntry.click();
+            });
+        }
+        menu.append(wandEntry);
+    }
+    function syncWand(s) {
+        mountWand();
+        if (!wandEntry) return;
+        const wasVisible = !wandEntry.hidden;
+        wandEntry.hidden = !s.enabled;
+        const wand = $q('#extensionsMenuButton');
+        if (s.enabled && wand) wand.style.display = 'flex';
+        else if (wasVisible && wand && !Array.from(wandEntry.parentElement?.querySelectorAll(':scope > :not(.crv-wand)') || []).some(
+            x => getComputedStyle(x).display !== 'none' && (!x.classList.contains('extension_container') || Array.from(x.children).some(child => getComputedStyle(child).display !== 'none')))) {
+            wand.style.display = 'none';
+        }
     }
     function syncUI() {
         const s = config();
@@ -354,24 +391,27 @@
             }
             $q('.crv-api-fields', settingsPanel).disabled = s.mode === 'inline';
             $q('.crv-mode-info', settingsPanel).textContent = s.mode === 'inline'
-                ? '正文和评语使用同一次主 API 响应，不另发评价请求；共享输出额度。想重新评价请切换到手动模式。'
-                : s.mode === 'auto' ? 'AI 正文结束后，额外发起一次请求评价。不带整套剧情预设和聊天历史。'
-                    : '只在点击「刷新评价」后额外请求一次，目标是当前聊天最新一条 AI 回复。';
+                ? '每条新回复自动评价一次，与正文共用同一次主 API 响应和输出额度。手动刷新不改变此设置。'
+                : s.mode === 'auto' ? '每条新回复完成后自动发起一次评价请求。不带整套剧情预设和聊天历史。手动刷新不改变此设置。'
+                    : '不会自动评价。打开魔法棒中的「角色评价设置」，点右上角刷新即可重评最新回复。';
         }
-        if (bar) {
-            bar.hidden = !s.enabled;
-            $q('.crv-refresh', bar).disabled = Boolean(task);
-            $q('.crv-status', bar).textContent = statusLine;
-        }
+        syncWand(s);
+        if (bindingDialog?.refresh) bindingDialog.refresh.disabled = !s.enabled || Boolean(task);
     }
 
-    async function openBinding() {
+    function openBinding({ fromWand = false } = {}) {
         if (bindingDialog) return;
         const c = ctx(), chat = liveChat(c);
         if (!chat) { notify('请先打开一个聊天窗口。'); return; }
         const p = openDialog('角色评价设置');
         bindingDialog = p;
-        p.dlg.addEventListener('close', () => { if (bindingDialog === p) bindingDialog = null; });
+        p.dlg.addEventListener('close', () => {
+            if (bindingDialog === p) bindingDialog = null;
+            if (fromWand && !task && !bindingDialog) $q('#extensionsMenuButton')?.focus();
+        });
+        p.refresh = btn('刷新评价', () => refreshLatest(p), 'fa-rotate', 'crv-refresh');
+        p.controls.prepend(p.refresh);
+        p.status = help(statusLine); p.status.classList.add('crv-status'); p.status.setAttribute('role', 'status');
         p.header.append(help('仅绑定当前聊天，自动和手动共用。同一聊天只设一次，之后可随时修改。'),
             help(`不勾选时，由当前回复的角色自评（当前：${tavernRole(defaultCharacter(latest(c), c), c).name}）。`));
         const roles = allRoles(c);
@@ -415,8 +455,8 @@
                 feedback.textContent = errorText(e); save.disabled = false;
             }
         }, 'fa-check');
-        p.body.append(search, list, feedback, actions(btn('关闭', p.close), btn('清空勾选', () => { picked.clear(); draw(); count(); }), save));
-        draw(); count(); p.show();
+        p.body.append(search, list, feedback, p.status, actions(btn('清空勾选', () => { picked.clear(); draw(); count(); }), save));
+        draw(); count(); syncUI(); p.show();
     }
 
     function loadVirtuals() {
@@ -786,22 +826,39 @@
         status.append(el('span', 'crv-spinner'), el('span', '', '正在请角色回看这段剧情…'));
         const people = help(`评价角色：${roles.map(x => x.name).join('、')}`);
         const detail = help('生成中不能关闭；成功后自动关闭，失败时会保留原因。');
-        const close = btn('关闭', p.close); close.hidden = true;
-        p.body.append(status, people, detail, actions(close));
+        p.body.append(status, people, detail);
         p.lock(true); p.show();
         return {
             success() { p.lock(false); p.close(); },
             failure(error) {
-                $q('h2', p.dlg).textContent = '角色评价未完成';
+                p.heading.textContent = '角色评价未完成';
                 status.replaceChildren(el('b', '', '生成失败'));
                 detail.textContent = errorText(error);
-                p.lock(false); close.hidden = false; close.focus();
+                p.lock(false); p.closeButton.focus();
             },
             dialog: p.dlg,
         };
     }
-    function target(message, c = ctx()) {
-        return { chat: liveChat(c), message, swipe: swipeOf(message), text: message.mes, settings: config(), roles: numbered(rolesFor(message, c)), apiKey: sessionKey };
+    function target(message, c = ctx(), overrides = {}) {
+        return { chat: liveChat(c), message, swipe: swipeOf(message), text: message.mes, settings: config(), roles: numbered(rolesFor(message, c)), apiKey: sessionKey, ...overrides };
+    }
+    function mergeReviews(previous, next) {
+        const rows = previous.map(row => ({ ...row, comments: [...row.comments] }));
+        const seen = new Map(rows.map(row => [plainForMatch(row.quote), row]));
+        for (const row of next) {
+            const key = plainForMatch(row.quote);
+            const match = seen.get(key);
+            if (!match) {
+                const copy = { ...row, comments: [...row.comments] };
+                rows.push(copy); seen.set(key, copy); continue;
+            }
+            for (const comment of row.comments) {
+                if (!match.comments.some(x => (x.roleId || x.name) === (comment.roleId || comment.name) && normalized(x.text) === normalized(comment.text))) {
+                    match.comments.push(comment);
+                }
+            }
+        }
+        return rows;
     }
     function currentTarget(job, c = ctx()) {
         return liveChat(c) === job.chat && c.chat.includes(job.message) && swipeOf(job.message) === job.swipe && job.message.mes === job.text;
@@ -823,7 +880,9 @@
             const before = message.extra?.[KEY];
             const slot = message.swipe_info?.[job.swipe];
             const beforeSwipe = slot?.extra?.[KEY];
-            storeResult(message, job.text, reviews);
+            const existing = getResult(message)?.reviews || [];
+            const output = job.write === 'append' ? mergeReviews(existing, reviews) : reviews;
+            storeResult(message, job.text, output);
             try { if (await c.saveChat() === false) throw new Error('酒馆未能保存评价，请稍后重试。'); }
             catch (e) {
                 if (currentTarget(job)) {
@@ -833,7 +892,7 @@
                 throw e;
             }
             progress.success();
-            setStatus(`已生成 ${reviews.length} 条摘抄`);
+            setStatus(job.write === 'append' ? `已补充评价，共 ${output.length} 条摘抄` : `已生成 ${reviews.length} 条摘抄`);
             scheduleDraw();
             task = null;
         } catch (e) {
@@ -844,13 +903,30 @@
             } else { task = null; notify(e); }
         } finally { syncUI(); kick(); }
     }
-    function refreshLatest() {
+    function refreshLatest(parent) {
         const c = ctx(), s = config();
-        if (s.mode !== 'manual') { notify(s.mode === 'inline' ? '自动一不额外发请求。需要重新评价时，请先把生成模式切换到「手动」。' : '当前为自动二。需要主动重评时，请先切换到「手动」。'); return; }
+        if (!s.enabled) { notify('请先开启角色评价。'); return; }
         if (task || c.isGenerating?.()) { notify('请先等当前生成结束。'); return; }
         const message = latest(c);
         if (!liveChat(c) || !message) { notify('这个聊天还没有可评价的 AI 回复。'); return; }
-        void evaluate(target(message, c));
+        if (queue.some(job => job.message === message && currentTarget(job, c))) { notify('这条回复的自动评价正在排队，请等它结束后再刷新。'); return; }
+        // 刷新是本次手动操作，不改全局模式；下一条新回复仍可自动评价。
+        const settings = { ...s, mode: 'manual' };
+        const job = target(message, c, { settings, write: 'replace' });
+        if (!getResult(message)) { void evaluate(job); return; }
+        const choice = openDialog('刷新最新一条评价');
+        const note = help('这次会单独请求一次评价 API，不改变后续新回复的自动模式。');
+        const feedback = help(''); feedback.setAttribute('role', 'status');
+        const start = write => {
+            if (task || ctx().isGenerating?.()) { feedback.textContent = '请先等当前生成结束。'; return; }
+            if (!currentTarget(job) || latest() !== message) { feedback.textContent = '最新回复或分支已改变，请关闭后重新点击刷新。'; return; }
+            choice.close();
+            void evaluate({ ...job, write });
+        };
+        choice.body.append(note, help('「替换」会在成功后更新整组评价；「补充」保留原评语，追加新摘抄或同一摘抄下的不同评语。'), feedback,
+            actions(btn('替换原评价', () => start('replace'), 'fa-arrows-rotate'), btn('补充到原评价', () => start('append'), 'fa-plus')));
+        choice.show();
+        choice.dlg.addEventListener('close', () => { if (!task && parent?.dlg.open) parent.refresh.focus(); }, { once: true });
     }
     function kick(delay = 200) {
         if (pumpTimer || task || !queue.length) return;
@@ -899,41 +975,59 @@
         for (const mark of root.querySelectorAll('.crv-mark')) mark.replaceWith(...mark.childNodes);
         root.normalize();
     }
-    function clearCard(root) {
-        const parent = root.closest('.mes');
-        for (const card of parent?.querySelectorAll('.crv-card') || []) card.remove();
-        for (const mark of root.querySelectorAll('[aria-expanded="true"].crv-mark')) mark.setAttribute('aria-expanded', 'false');
+    function clearCard(root = openCard?.root) {
+        if (!root) return;
+        if (openCard?.root === root) { openCard.node.remove(); openCard = null; }
+        for (const mark of root.querySelectorAll('[aria-expanded="true"].crv-mark')) {
+            mark.setAttribute('aria-expanded', 'false'); mark.removeAttribute('aria-controls');
+        }
     }
     function showCard(root, review, group) {
         const id = root.closest('.mes')?.getAttribute('mesid');
         const htmlId = `${KEY}-card-${id}`;
-        const current = root.closest('.mes')?.querySelector('.crv-card');
-        if (current?.dataset.group === String(group)) { clearCard(root); return; }
-        clearCard(root);
-        const card = el('aside', 'crv-card'); card.id = htmlId; card.dataset.group = String(group);
+        const marks = [...root.querySelectorAll(`.crv-mark[data-group="${group}"]`)];
+        const anchor = marks.at(-1);
+        if (!anchor) return;
+        if (openCard?.root === root && openCard.group === group && openCard.node.isConnected) { clearCard(); return; }
+        clearCard();
+        const card = el('span', 'crv-card'); card.id = htmlId;
+        card.setAttribute('role', 'region');
         card.setAttribute('aria-label', '角色对摘抄的评价');
-        const line = el('div', 'crv-row');
-        line.append(el('blockquote', 'crv-grow', `“${review.quote}”`), btn('关闭', () => {
-            clearCard(root); $q(`.crv-mark[data-group="${group}"][tabindex="0"]`, root)?.focus();
+        const line = el('span', 'crv-row');
+        const quote = el('span', 'crv-quote crv-grow', `“${review.quote}”`);
+        line.append(quote, roundClose(() => {
+            clearCard(root); marks[0].focus({ preventScroll: true });
         }));
         card.append(line);
         for (const comment of review.comments) {
-            const row = el('div', 'crv-person');
+            const row = el('span', 'crv-person');
             const avatar = virtuals.find(x => x.id === comment.roleId)?.avatar || comment.avatar;
-            const content = el('div', 'crv-grow');
-            content.append(el('strong', '', comment.name), el('p', '', comment.text));
+            const content = el('span', 'crv-grow');
+            content.append(el('strong', '', comment.name), el('span', 'crv-comment', comment.text));
             row.append(avatarNode(avatar, comment.name), content); card.append(row);
         }
-        root.after(card);
-        for (const mark of root.querySelectorAll(`.crv-mark[data-group="${group}"]`)) {
+        // 插在摘抄最后一段波浪线之后；不移动、裁剪正文，也不滚动聊天。
+        anchor.after(card);
+        openCard = { root, node: card, group };
+        for (const mark of marks) {
             mark.setAttribute('aria-expanded', 'true'); mark.setAttribute('aria-controls', htmlId);
         }
-        const chat = $q('#chat');
-        if (chat && card.getBoundingClientRect().bottom > chat.getBoundingClientRect().bottom) card.scrollIntoView({ block: 'nearest' });
+    }
+    function storyText(root) {
+        if (openCard?.root !== root || !root.contains(openCard.node)) return root.textContent;
+        const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+            acceptNode(node) {
+                if (node === openCard.node) return NodeFilter.FILTER_REJECT;
+                return node.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+            },
+        });
+        let text = '', node;
+        while ((node = walk.nextNode())) text += node.data;
+        return text;
     }
     function decorate(root, result) {
         const old = decorated.get(root);
-        if (old?.result === result && old?.text === root.textContent && (old.count === 0 || $q('.crv-mark', root))) return;
+        if (old?.result === result && old?.text === storyText(root) && (old.count === 0 || $q('.crv-mark', root))) return;
         if (!old && !result && !$q('.crv-mark', root)) { clearCard(root); return; }
         clearCard(root); stripMarks(root);
         if (!result) { decorated.delete(root); return; }
@@ -989,6 +1083,7 @@
     }
     function drawChat() {
         frame = 0;
+        if (openCard && !openCard.node.isConnected) clearCard();
         const c = ctx(), s = config();
         const host = $q('#chat');
         if (!host) return;
@@ -1045,6 +1140,9 @@
         const { eventSource: source, eventTypes: types } = c;
         const on = (key, fn) => { if (types[key]) source.on(types[key], fn); };
         const clearInjection = () => ctx().setExtensionPrompt?.(KEY, '', 1, 0, false, 0);
+        on('APP_READY', syncUI);
+        on('GROUP_WRAPPER_STARTED', data => { skipGroupAuto = ['swipe', 'regenerate', 'continue', 'append', 'appendFinal'].includes(data?.type); });
+        on('GROUP_WRAPPER_FINISHED', () => { skipGroupAuto = false; scheduleDraw(); kick(); });
         on('GENERATION_AFTER_COMMANDS', async (type, options, dryRun) => {
             if (dryRun) return;
             const now = ctx(), s = config();
@@ -1052,7 +1150,8 @@
             if (!GEN.has(type || 'normal')) return;
             if (active && !active.finished) previews.clear();
             active = null;
-            if (!s.enabled || s.mode === 'manual' || !liveChat(now)) return;
+            // 只对新回复发起自动评价；续写、左右滑和重新生成不重复触发。
+            if (!s.enabled || s.mode === 'manual' || !liveChat(now) || (type || 'normal') !== 'normal' || (now.groupId && skipGroupAuto)) return;
             const roles = numbered(rolesFor(null, now));
             const job = { chat: liveChat(now), settings: s, roles, type: type || 'normal', raw: '', id: null, stopped: false, finished: false, signal: options?.signal };
             active = job;
@@ -1084,6 +1183,8 @@
             if (!job || job.finished || !GEN.has(type || 'normal') || job.chat !== liveChat(now) || !info(message, now)) return;
             job.finished = true; job.id = Number(id);
             job.stopped ||= Boolean(job.signal?.aborted);
+            if (autoClaims.has(message)) { clearPreview(id); return; }
+            autoClaims.add(message);
             if (job.settings.mode === 'inline') finishInline(job, message, id, now);
             setTimeout(() => {
                 if (active === job) active = null;
@@ -1122,18 +1223,18 @@
                 }
             }, 1000);
         });
-        for (const name of ['CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_UPDATED', 'MESSAGE_DELETED', 'GROUP_WRAPPER_FINISHED']) on(name, () => { scheduleDraw(); kick(); });
+        for (const name of ['CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_UPDATED', 'MESSAGE_DELETED']) on(name, () => { scheduleDraw(); kick(); });
         on('CHAT_CHANGED', () => {
-            clearInjection(); active = null; previews.clear(); queue.length = 0;
-            bindingDialog?.close(); setStatus(''); watchChat(); syncUI(); scheduleDraw();
+            clearInjection(); active = null; skipGroupAuto = false; previews.clear(); queue.length = 0;
+            clearCard(); bindingDialog?.close(); setStatus(''); watchChat(); syncUI(); scheduleDraw();
         });
     }
     function initialize() {
         const api = window.SillyTavern?.getContext?.();
         if (!api?.extensionSettings || !api?.eventSource) { console.error('[角色评价] 未找到 SillyTavern 扩展接口。'); return; }
-        if (window.__characterReview112Loaded) return;
-        window.__characterReview112Loaded = true;
-        loadVirtuals(); buildSettings(); makeBar(); syncUI(); wireEvents(); watchChat(); scheduleDraw();
+        if (window.__characterReview112Loaded || window.__characterReview113Loaded) return;
+        window.__characterReview113Loaded = true;
+        loadVirtuals(); buildSettings(); syncUI(); wireEvents(); watchChat(); scheduleDraw();
     }
     if (typeof window.jQuery === 'function') window.jQuery(initialize);
     else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true });
