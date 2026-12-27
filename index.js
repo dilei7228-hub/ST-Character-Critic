@@ -10,8 +10,7 @@
     const END = '[[/CRV_REVIEW_V1]]';
     const $q = (selector, root = document) => root.querySelector(selector);
     const ctx = () => window.SillyTavern.getContext();
-    const DEFAULT_PROMPT = '你被拉进一间只亮着屏幕的放映室。屏幕上正展示一段以你为原型的正文，事情已经过去，你再度回看，结合你当时的想法、经历或感受，吐槽几句，也可以只说一句实话。你要用角色的口吻评价这段正文，像在看自己的社死剪辑：
-先嘴硬，再露馅，最后找补。评价要求：1. 必须用角色口吻说几句。2. 要有“观看感”：像被迫看关于自己的片段。3. 要有羞耻感，但不要直接喊“我好羞耻”。4. 要有趣味：允许嘴硬、找补、吐槽、恼羞成怒、自我辩解、后悔。';
+    const DEFAULT_PROMPT = '像事情已经过去了一样，用第一人称回看这段剧情。挑你真正在意的地方，结合你当时的想法、经历或现在的感受，用你平时的口吻说一两句。可以吐槽、嘴硬、后悔，也可以只说一句实话。不要复述剧情、分析写法，或替其他人解释心思。';
     const DEFAULT = { enabled: false, mode: 'inline', prompt: DEFAULT_PROMPT, count: 3, quoteChars: 120, sentences: 3, source: 'auto', endpoint: '', model: '' };
     const MODES = { inline: '自动一 · 同一次响应', auto: '自动二 · 回复后单独请求', manual: '手动 · 点击刷新评价' };
     const GEN = new Set(['normal', 'swipe', 'regenerate', 'continue', 'append', 'appendFinal']);
