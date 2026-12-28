@@ -10,6 +10,9 @@
 .crv-settings *, .crv-popup *, .crv-card * { box-sizing: border-box; }
 .crv-settings [hidden], .crv-popup [hidden], #extensionsMenu > .crv-wand[hidden] { display: none !important; }
 .crv-settings { margin-block: .35rem; }
+.crv-settings .crv-settings-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+.crv-settings .crv-settings-controls:disabled { opacity: .45; filter: grayscale(1); }
+.crv-settings .crv-locked-hint { margin-block: .12rem; }
 .crv-settings .inline-drawer-content { padding: .45rem .2rem .65rem; }
 .crv-settings .crv-grid, .crv-popup .crv-grid { display: grid; gap: .65rem; min-width: 0; }
 .crv-settings .crv-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
@@ -104,3 +107,6 @@
 .crv-card .crv-quote { display: block; margin: 0; padding: 0 .55rem; border-inline-start: 2px solid var(--crv-highlight); color: inherit; opacity: .8; font-style: italic; white-space: pre-wrap; }
 .crv-card .crv-person { display: flex; gap: .65rem; align-items: flex-start; margin-top: .8rem; }
 .crv-card .crv-comment { display: block; margin: .15rem 0 0; white-space: pre-wrap; }
+
+.crv-card .crv-reply-row { margin-inline-start: min(6vw, 1.5rem); padding-inline-start: .6rem; border-inline-start: 2px solid var(--crv-border); }
+.crv-card .crv-reply { display: block; color: var(--crv-highlight); font-size: .82em; overflow-wrap: anywhere; }
