@@ -33,15 +33,13 @@
 .crv-popup .crv-header { display: grid; gap: .22rem; }
 .crv-popup .crv-headline { display: flex; align-items: center; justify-content: space-between; gap: .45rem; min-width: 0; }
 .crv-popup .crv-head-controls { display: flex; align-items: center; gap: .4rem; flex: 0 0 auto; margin-inline-start: auto; }
-.crv-popup button.menu_button.crv-close, #chat .mes .crv-card button.menu_button.crv-close {
+.crv-popup button.menu_button.crv-close {
     inline-size: 2.35rem; block-size: 2.35rem; min-inline-size: 2.35rem; min-block-size: 2.35rem;
     margin: 0; padding: 0; flex: 0 0 2.35rem; border-radius: 50%; font-size: 1.42rem; line-height: 1;
     border: 1px solid var(--crv-border); background: var(--crv-soft); color: var(--crv-ink);
 }
-.crv-popup button.crv-close:hover:not(:disabled), #chat .mes .crv-card button.crv-close:hover {
-    background: color-mix(in srgb, var(--crv-ink) 15%, transparent);
-}
-.crv-popup button.crv-close:focus-visible, #chat .mes .crv-card button.crv-close:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+.crv-popup button.crv-close:hover { background: color-mix(in srgb, var(--crv-ink) 15%, transparent); }
+.crv-popup button.crv-close:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
 .crv-popup .crv-status:empty { display: none; }
 .crv-popup.popup {
     width: min(36rem, calc(100vw - 1.15rem)); max-width: calc(100vw - 1.15rem);
@@ -71,7 +69,19 @@
 }
 .crv-popup.crv-fullscreen .crv-grid { flex: 1 1 auto; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
 .crv-popup.crv-fullscreen textarea { margin: 0; height: 100%; }
-.crv-spinner { width: 1.3rem; height: 1.3rem; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; flex: 0 0 auto; animation: crv-spin .85s linear infinite; }
+.crv-progress-stack {
+    position: fixed; z-index: 999; inset-block-start: calc(env(safe-area-inset-top, 0px) + 3.2rem);
+    inset-inline: 0; display: grid; justify-items: center; gap: .35rem; pointer-events: none;
+}
+.crv-progress {
+    display: flex; align-items: center; gap: .55rem; max-inline-size: calc(100vw - 1.1rem);
+    border: 1px solid var(--SmartThemeBorderColor, GrayText); border-radius: 99px; padding: .36rem .75rem;
+    color: var(--SmartThemeBodyColor, CanvasText);
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor, Canvas) 90%, Canvas);
+    box-shadow: 0 2px 12px color-mix(in srgb, currentColor 18%, transparent); font-size: .88rem;
+}
+.crv-progress-time { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.crv-spinner { width: 1.15rem; height: 1.15rem; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; flex: 0 0 auto; animation: crv-spin .85s linear infinite; }
 @keyframes crv-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .crv-spinner { animation: none; } }
 #chat .mes .mes_text .crv-mark {
