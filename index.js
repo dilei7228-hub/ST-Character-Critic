@@ -813,24 +813,36 @@
         if (!Array.isArray(rows)) throw new Error('模型没有返回 reviews 评价列表。');
         const exact = normalized(body), plain = plainForMatch(body);
         const used = new Set(), result = [];
-        for (const [index, row] of rows.slice(0, s.count).entries()) {
+        // 排座只用于提示模型；接收时从本次完整参评名单匹配实际发言人。
+        const roleKey = value => typeof value === 'string' ? normalized(value.normalize('NFKC')).toLowerCase() : '';
+        const byRef = new Map(roles.map(role => [roleKey(role.ref), role]));
+        const byName = new Map();
+        for (const role of roles) {
+            const name = roleKey(role.name);
+            if (name) byName.set(name, byName.has(name) ? null : role);
+        }
+        const resolveRole = value => {
+            const key = roleKey(value);
+            return key ? byRef.get(key) ?? byName.get(key) : undefined;
+        };
+        for (const row of rows.slice(0, s.count)) {
             if (!row || typeof row.quote !== 'string' || !Array.isArray(row.comments)) continue;
             const quote = row.quote.trim(); const match = normalized(quote);
             if (!match || used.has(match) || Array.from(quote).length > s.quoteChars || (!exact.includes(match) && !plain.includes(match))) continue;
-            const known = new Map(seatsFor(s, roles, index).map(role => [role.ref, role]));
             const people = new Map(), comments = [];
             for (const comment of row.comments) {
-                const role = known.get(comment?.role);
+                const role = resolveRole(comment?.role);
                 if (!role || people.has(role.ref) || typeof comment.text !== 'string') continue;
                 const text = comment.text.trim();
                 if (!text) continue;
                 const item = { name: role.name, avatar: role.id.startsWith('v:') ? '' : role.avatar, roleId: role.id, text };
-                const reply = people.get(comment.replyTo);
+                const reply = people.get(resolveRole(comment.replyTo)?.ref);
                 if (reply) item.reply = { name: reply.name, text: Array.from(reply.text).slice(0, 72).join('') };
                 people.set(role.ref, item);
                 comments.push(item);
+                if (comments.length >= s.speakers) break;
             }
-            if (!people.has(roles[0].ref)) continue;
+            if (!comments.length) continue;
             used.add(match); result.push({ quote, comments });
         }
         return result;
@@ -922,7 +934,7 @@
             storeResult(message, message.mes, reviews);
             if (job.stopped) setStatus('已停止正文生成；未生成评价。');
             else if (reviews.length) setStatus(`已生成 ${reviews.length} 条摘抄${reviewStatus(reviews, job.settings, job.roles)}`);
-            else setStatus('未找到有效摘抄或常驻角色未发言；正文已保留。');
+            else setStatus('未找到有效摘抄或参评角色的有效发言；正文已保留。');
         }
         clearPreview(id);
         renderBody(c, message, id);
@@ -1061,7 +1073,7 @@
             if (job.disabled) return;
             if (!currentTarget(job)) throw new Error('聊天、正文或回复分支已改变，本次结果没有写入。');
             const reviews = validated(raw, job.text, job.settings, roles);
-            if (!reviews.length) throw new Error('没有有效评价：请检查模型是否逐字引用、是否让常驻角色发言，或适当放宽摘抄长度。');
+            if (!reviews.length) throw new Error('没有有效评价：请检查模型是否逐字引用、是否使用参评角色的 ID 或姓名，或适当放宽摘抄长度。');
             const c = ctx(), message = job.message;
             const before = message.extra?.[KEY];
             const slot = message.swipe_info?.[job.swipe];
